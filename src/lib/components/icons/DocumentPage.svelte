@@ -1,27 +1,16 @@
 <script lang="ts">
-	export let className: any = 'size-4';
-	export let strokeWidth: any = '1.5';
+	export let className: any = "w-4 h-4";
+	export let strokeWidth: any = "1.5";
 </script>
 
 <svg
-	aria-hidden="true"
 	xmlns="http://www.w3.org/2000/svg"
 	fill="none"
 	viewBox="0 0 24 24"
 	stroke-width={strokeWidth}
 	stroke="currentColor"
 	class={className}
-	><path
-		d="M4 21.4V2.6C4 2.26863 4.26863 2 4.6 2H16.2515C16.4106 2 16.5632 2.06321 16.6757 2.17574L19.8243 5.32426C19.9368 5.43679 20 5.5894 20 5.74853V21.4C20 21.7314 19.7314 22 19.4 22H4.6C4.26863 22 4 21.7314 4 21.4Z"
-		stroke-linecap="round"
-		stroke-linejoin="round"
-	></path><path d="M8 10L16 10" stroke-linecap="round" stroke-linejoin="round"></path><path
-		d="M8 18L16 18"
-		stroke-linecap="round"
-		stroke-linejoin="round"
-	></path><path d="M8 14L12 14" stroke-linecap="round" stroke-linejoin="round"></path><path
-		d="M16 2V5.4C16 5.73137 16.2686 6 16.6 6H20"
-		stroke-linecap="round"
-		stroke-linejoin="round"
-	></path></svg
+	aria-hidden="true"
 >
+	<path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
+</svg>

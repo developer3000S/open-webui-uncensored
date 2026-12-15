@@ -1,118 +1,49 @@
 <script lang="ts">
+	import { getContext } from 'svelte';
+	import type { Writable } from 'svelte/store';
 	import type { i18n as i18nType } from 'i18next';
-	import { createEventDispatcher, getContext } from 'svelte';
+	import { DropdownMenu } from 'bits-ui';
+	import Dropdown from '$lib/components/common/Dropdown.svelte';
+
 	const i18n = getContext<Writable<i18nType>>('i18n');
 
-	import type { Writable } from 'svelte/store';
-	const dispatch = createEventDispatcher();
-
-	import Dropdown from '$lib/components/common/Dropdown.svelte';
-	import GarbageBin from '$lib/components/icons/GarbageBin.svelte';
-	import Pencil from '$lib/components/icons/Pencil.svelte';
-	import Tooltip from '$lib/components/common/Tooltip.svelte';
-	import Download from '$lib/components/icons/Download.svelte';
-	import Folder from '$lib/components/icons/Folder.svelte';
-
-	export let align: 'start' | 'end' = 'start';
-	export let onEdit: any = () => {};
-	export let onExport: any = () => {};
-	export let onShare: any = () => {};
-	export let onDelete: any = () => {};
-	export let onCreateSubFolder: any = () => {};
+	export let align: 'start' | 'center' | 'end' = 'end';
+	export let onEdit: () => void = () => {};
+	export let onShare: () => void = () => {};
+	export let onDelete: () => void = () => {};
+	export let onPin: () => void = () => {};
+	export let onExport: () => void = () => {};
+	export let onCreateSubFolder: () => void = () => {};
 
 	let show = false;
 </script>
 
-<Dropdown
-	bind:show
-	{align}
-	onOpenChange={(state) => {
-		if (state === false) {
-			dispatch('close');
-		}
-	}}
->
-	<Tooltip content={$i18n.t('More')}>
-		<button
-			on:click={(e) => {
-				e.stopPropagation();
-				show = !show;
-			}}
-		>
-			<slot />
-		</button>
-	</Tooltip>
-
+<Dropdown bind:show>
+	<slot />
 	<div slot="content">
-		<div
-			class="min-w-[170px] rounded-2xl px-1 py-1 border border-gray-100 dark:border-gray-800 z-50 bg-white dark:bg-gray-850 dark:text-white shadow-lg"
+		<DropdownMenu.Content
+			class="w-40 rounded-xl px-1.5 py-1.5 z-50 bg-white dark:bg-gray-850 dark:text-white shadow-lg border border-gray-100 dark:border-gray-800"
+			sideOffset={4}
+			{align}
 		>
-			<button
-				class="flex gap-2 items-center px-3 py-1.5 text-sm select-none cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
-				on:click={() => {
-					onCreateSubFolder();
-				}}
+			<DropdownMenu.Item
+				class="px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg"
+				onSelect={onEdit}
 			>
-				<Folder />
-				<div class="flex items-center">{$i18n.t('Create Folder')}</div>
-			</button>
-
-			<hr class="border-gray-50/30 dark:border-gray-800/30 my-1" />
-
-			<button
-				class="flex gap-2 items-center px-3 py-1.5 text-sm select-none cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
-				on:click={() => {
-					onEdit();
-				}}
+				{$i18n.t('Edit')}
+			</DropdownMenu.Item>
+			<DropdownMenu.Item
+				class="px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg"
+				onSelect={onShare}
 			>
-				<Pencil />
-				<div class="flex items-center">{$i18n.t('Edit')}</div>
-			</button>
-
-			<button
-				class="flex gap-2 items-center px-3 py-1.5 text-sm select-none cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
-				on:click={() => {
-					onExport();
-				}}
+				{$i18n.t('Share')}
+			</DropdownMenu.Item>
+			<DropdownMenu.Item
+				class="px-3 py-1.5 text-sm cursor-pointer text-red-500 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg"
+				onSelect={onDelete}
 			>
-				<Download />
-				<div class="flex items-center">{$i18n.t('Export')}</div>
-			</button>
-
-			<button
-				class="flex gap-2 items-center px-3 py-1.5 text-sm select-none cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
-				on:click={() => {
-					onShare();
-				}}
-			>
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					fill="none"
-					viewBox="0 0 24 24"
-					stroke-width="1.5"
-					stroke="currentColor"
-					class="size-4"
-				>
-					<path
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						d="M7.217 10.907a2.25 2.25 0 1 0 0 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186 9.566-5.314m-9.566 7.5 9.566 5.314m0 0a2.25 2.25 0 1 0 3.935 2.186 2.25 2.25 0 0 0-3.935-2.186Zm0-12.814a2.25 2.25 0 1 0 3.935-2.186 2.25 2.25 0 0 0-3.935 2.186Z"
-					/>
-				</svg>
-				<div class="flex items-center">{$i18n.t('Share')}</div>
-			</button>
-
-			<hr class="border-gray-50/30 dark:border-gray-800/30 my-1" />
-
-			<button
-				class="flex gap-2 items-center px-3 py-1.5 text-sm select-none cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
-				on:click={() => {
-					onDelete();
-				}}
-			>
-				<GarbageBin />
-				<div class="flex items-center">{$i18n.t('Delete')}</div>
-			</button>
-		</div>
+				{$i18n.t('Delete')}
+			</DropdownMenu.Item>
+		</DropdownMenu.Content>
 	</div>
 </Dropdown>

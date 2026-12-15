@@ -1,120 +1,40 @@
 <script lang="ts">
-	import type { i18n as i18nType } from 'i18next';
-	import { getContext, onMount } from 'svelte';
-	const i18n = getContext<Writable<i18nType>>('i18n');
+	import { onMount } from 'svelte';
+	import { getNotes, createNewNote } from '$lib/apis/notes';
 
-	import type { Writable } from 'svelte/store';
+	let notes: any[] = [];
+	let title = '';
+	let content = '';
 
-	import dayjs from '$lib/dayjs';
-	import { mobile, showArchivedChats, showSidebar, user } from '$lib/stores';
-	import { goto } from '$app/navigation';
-	import { page } from '$app/state';
-
-	import { createNoteHandler } from '$lib/components/notes/utils';
-
-	import UserMenu from '$lib/components/layout/Sidebar/UserMenu.svelte';
-	import Notes from '$lib/components/notes/Notes.svelte';
-	import Tooltip from '$lib/components/common/Tooltip.svelte';
-	import Sidebar from '$lib/components/icons/Sidebar.svelte';
-	import { WEBUI_API_BASE_URL } from '$lib/constants';
-
-	let loaded = false;
-
-	// @ts-ignore
-	onMount(async () => {
-		if (
-			page.url.searchParams.get('content') !== null ||
-			page.url.searchParams.get('title') !== null
-		) {
-			const title = page.url.searchParams.get('title') ?? dayjs().format('YYYY-MM-DD');
-			const content = page.url.searchParams.get('content') ?? '';
-
-			const res = await createNoteHandler(title, content);
-
-			if (res) {
-				goto(`/notes/${res.id}`);
-			}
-			return;
-		}
-
-		loaded = true;
-	});
+	const load = async () => {
+		const res = await getNotes(localStorage.token || '', true).catch(() => []);
+		notes = Array.isArray(res) ? res : [];
+	};
+	onMount(load);
 </script>
 
-{#if loaded}
-	<div
-		class=" flex flex-col w-full h-screen max-h-[100dvh] transition-width duration-200 ease-in-out {$showSidebar
-			? 'md:max-w-[calc(100%-var(--sidebar-width))]'
-			: ''} max-w-full"
+<div class="max-w-4xl mx-auto w-full p-6 space-y-4 overflow-y-auto">
+	<h1 class="text-xl font-semibold">Notes</h1>
+	<form
+		class="space-y-2 p-4 rounded-xl bg-gray-50 dark:bg-gray-850"
+		on:submit|preventDefault={async () => {
+			if (!title) return;
+			await createNewNote(localStorage.token || '', { title, data: { content: { md: content } } });
+			title = '';
+			content = '';
+			await load();
+		}}
 	>
-		<nav class="   px-2 pt-1.5 backdrop-blur-xl w-full drag-region">
-			<div class=" flex items-center">
-				{#if $mobile}
-					<div class="{$showSidebar ? 'md:hidden' : ''} flex flex-none items-center">
-						<Tooltip
-							content={$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}
-							interactive={true}
-						>
-							<button
-								id="sidebar-toggle-button"
-								class=" cursor-pointer flex rounded-lg hover:bg-gray-100 dark:hover:bg-gray-850 transition cursor-"
-								on:click={() => {
-									showSidebar.set(!$showSidebar);
-								}}
-							>
-								<div class=" self-center p-1.5">
-									<Sidebar />
-								</div>
-							</button>
-						</Tooltip>
-					</div>
-				{/if}
-
-				<div class="ml-2 py-0.5 self-center flex items-center justify-between w-full">
-					<div class="">
-						<div
-							class="flex gap-1 scrollbar-none overflow-x-auto w-fit text-center text-sm font-medium bg-transparent py-1 touch-auto pointer-events-auto"
-						>
-							<a class="min-w-fit transition" href="/notes">
-								{$i18n.t('Notes')}
-							</a>
-						</div>
-					</div>
-
-					<div class=" self-center flex items-center gap-1">
-						{#if $user !== undefined && $user !== null}
-							<UserMenu
-								className="w-[240px]"
-								role={$user?.role}
-								help={true}
-								on:show={(e) => {
-									if (e.detail === 'archived-chat') {
-										showArchivedChats.set(true);
-									}
-								}}
-							>
-								<button
-									class="select-none flex rounded-xl p-1.5 w-full hover:bg-gray-50 dark:hover:bg-gray-850 transition"
-									aria-label="User Menu"
-								>
-									<div class=" self-center">
-										<img
-											src={`${WEBUI_API_BASE_URL}/users/${$user?.id}/profile/image`}
-											class="size-6 object-cover rounded-full"
-											alt="User profile"
-											draggable="false"
-										/>
-									</div>
-								</button>
-							</UserMenu>
-						{/if}
-					</div>
-				</div>
+		<input bind:value={title} placeholder="Note title..." class="w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 text-sm outline-none" />
+		<textarea bind:value={content} rows="4" placeholder="Write a note..." class="w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 text-sm outline-none"></textarea>
+		<button type="submit" class="px-4 py-1.5 rounded-full bg-black text-white dark:bg-white dark:text-black text-sm">Save Note</button>
+	</form>
+	<div class="grid gap-3 md:grid-cols-2">
+		{#each notes as n}
+			<div class="p-4 rounded-xl border border-gray-100 dark:border-gray-850">
+				<div class="font-medium text-sm">{n.title}</div>
+				<div class="text-xs text-gray-500 mt-1 whitespace-pre-wrap">{n.data?.content?.md || ''}</div>
 			</div>
-		</nav>
-
-		<div class=" flex-1 max-h-full overflow-y-auto @container">
-			<Notes />
-		</div>
+		{/each}
 	</div>
-{/if}
+</div>

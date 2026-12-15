@@ -1,41 +1,16 @@
 <script lang="ts">
-	export let className: any = 'w-4 h-4';
+	export let className: any = "w-4 h-4";
+	export let strokeWidth: any = "1.5";
 </script>
 
 <svg
-	class={className}
-	stroke-width="1.5"
-	viewBox="0 0 24 24"
-	fill="none"
 	xmlns="http://www.w3.org/2000/svg"
+	fill="none"
+	viewBox="0 0 24 24"
+	stroke-width={strokeWidth}
+	stroke="currentColor"
+	class={className}
 	aria-hidden="true"
 >
-	<path
-		d="M9 9L4 4M4 4V8M4 4H8"
-		stroke="currentColor"
-		stroke-width="1.5"
-		stroke-linecap="round"
-		stroke-linejoin="round"
-	/>
-	<path
-		d="M15 9L20 4M20 4V8M20 4H16"
-		stroke="currentColor"
-		stroke-width="1.5"
-		stroke-linecap="round"
-		stroke-linejoin="round"
-	/>
-	<path
-		d="M9 15L4 20M4 20V16M4 20H8"
-		stroke="currentColor"
-		stroke-width="1.5"
-		stroke-linecap="round"
-		stroke-linejoin="round"
-	/>
-	<path
-		d="M15 15L20 20M20 20V16M20 20H16"
-		stroke="currentColor"
-		stroke-width="1.5"
-		stroke-linecap="round"
-		stroke-linejoin="round"
-	/>
+	<path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
 </svg>

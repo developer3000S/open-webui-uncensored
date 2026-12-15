@@ -1,18 +1,16 @@
 <script lang="ts">
-	export let className: any = 'size-4';
+	export let className: any = "w-4 h-4";
+	export let strokeWidth: any = "1.5";
 </script>
 
 <svg
 	xmlns="http://www.w3.org/2000/svg"
-	viewBox="0 0 24 24"
 	fill="none"
+	viewBox="0 0 24 24"
+	stroke-width={strokeWidth}
 	stroke="currentColor"
-	stroke-width="1.5"
 	class={className}
+	aria-hidden="true"
 >
-	<path
-		d="M14.3632 5.65156L15.8431 4.17157C16.6242 3.39052 17.8905 3.39052 18.6716 4.17157L20.0858 5.58579C20.8668 6.36683 20.8668 7.63316 20.0858 8.41421L18.6058 9.8942M14.3632 5.65156L4.74749 15.2672C4.41542 15.5993 4.21079 16.0376 4.16947 16.5054L3.92738 19.2459C3.87261 19.8659 4.39148 20.3848 5.0115 20.33L7.75191 20.0879C8.21972 20.0466 8.65806 19.8419 8.99013 19.5099L18.6058 9.8942M14.3632 5.65156L18.6058 9.8942"
-		stroke-linecap="round"
-		stroke-linejoin="round"
-	/>
+	<path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Z" />
 </svg>

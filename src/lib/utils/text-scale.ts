@@ -1,7 +1,5 @@
-export const setTextScale = (scale: any) => {
-	if (typeof document === 'undefined') {
-		return;
+export const setTextScale = (scale: number): void => {
+	if (typeof document !== 'undefined') {
+		document.documentElement.style.setProperty('--app-text-scale', String(scale || 1));
 	}
-
-	document.documentElement.style.setProperty('--app-text-scale', `${scale}`);
 };

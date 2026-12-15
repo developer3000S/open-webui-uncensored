@@ -1,202 +1,82 @@
 <script lang="ts">
-	import type { i18n as i18nType } from 'i18next';
 	import { getContext } from 'svelte';
+	import type { Writable } from 'svelte/store';
+	import type { i18n as i18nType } from 'i18next';
+	import Modal from '$lib/components/common/Modal.svelte';
+	import XMark from '$lib/components/icons/XMark.svelte';
+	import { getArchivedChatList, archiveChatById, deleteChatById } from '$lib/apis/chats';
+	import { toast } from 'svelte-sonner';
+
 	const i18n = getContext<Writable<i18nType>>('i18n');
 
-	// @ts-ignore
-	import fileSaver from 'file-saver';
-	import type { Writable } from 'svelte/store';
-	const { saveAs } = fileSaver;
+	export let show = false;
+	export let onUpdate: () => void | Promise<void> = () => {};
+	export let onDelete: (id: string) => void | Promise<void> = () => {};
 
-	import { toast } from 'svelte-sonner';
-	import {
-		archiveChatById,
-		getAllArchivedChats,
-		getArchivedChatCount,
-		getArchivedChatList,
-		unarchiveAllChats
-	} from '$lib/apis/chats';
-
-	import ChatsModal from './ChatsModal.svelte';
-	import UnarchiveAllConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
-	import Spinner from '../common/Spinner.svelte';
-
-	export let show: any = false;
-	export let onUpdate: any = () => {};
-	export let onDelete: (id: string) => void = () => {};
-
+	let chats: any[] = [];
 	let loading = false;
-	let chatList: any[] | null = null;
-	let chatCount: number | null = null;
-	let page = 1;
 
-	let query = '';
-	let orderBy = 'updated_at';
-	let direction = 'desc';
-
-	let allChatsLoaded = false;
-	let chatListLoading = false;
-	let searchDebounceTimeout: any;
-
-	let showUnarchiveAllConfirmDialog = false;
-
-	let filter: any = {};
-	$: filter = {
-		...(query ? { query } : {}),
-		...(orderBy ? { order_by: orderBy } : {}),
-		...(direction ? { direction } : {})
-	};
-
-	$: if (filter !== null) {
-		searchHandler();
-	}
-
-	const searchHandler = async () => {
-		if (!show) {
-			return;
-		}
-
-		if (searchDebounceTimeout) {
-			clearTimeout(searchDebounceTimeout);
-		}
-
-		page = 1;
-		chatList = null;
-
-		if (query === '') {
-			chatList = await getArchivedChatList(localStorage.token, page, filter);
-		} else {
-			searchDebounceTimeout = setTimeout(async () => {
-				chatList = await getArchivedChatList(localStorage.token, page, filter);
-			}, 500);
-		}
-
-		if ((chatList ?? []).length === 0) {
-			allChatsLoaded = true;
-		} else {
-			allChatsLoaded = false;
-		}
-	};
-
-	const loadMoreChats = async () => {
-		chatListLoading = true;
-		page += 1;
-
-		let newChatList: any[] = [];
-
-		if (query) {
-			newChatList = await getArchivedChatList(localStorage.token, page, filter);
-		} else {
-			newChatList = await getArchivedChatList(localStorage.token, page, filter);
-		}
-
-		// once the bottom of the list has been reached (no results) there is no need to continue querying
-		allChatsLoaded = newChatList.length === 0;
-
-		if (newChatList.length > 0) {
-			chatList = [...(chatList || []), ...newChatList];
-		}
-
-		chatListLoading = false;
-	};
-
-	const exportChatsHandler = async () => {
-		const chats = await getAllArchivedChats(localStorage.token);
-		let blob = new Blob([JSON.stringify(chats)], {
-			type: 'application/json'
-		});
-		saveAs(blob, `${$i18n.t('archived-chat-export')}-${Date.now()}.json`);
-	};
-
-	const unarchiveHandler = async (chatId: string) => {
-		const res = await archiveChatById(localStorage.token, chatId).catch(async (error) => {
-			toast.error(`${error}`);
-		});
-
-		chatList = chatList?.filter((c) => c.id !== chatId) ?? null;
-		if (chatCount !== null) chatCount--;
-		onUpdate();
-	};
-
-	const unarchiveAllHandler = async () => {
+	const load = async () => {
 		loading = true;
 		try {
-			await unarchiveAllChats(localStorage.token);
-			toast.success($i18n.t('All chats have been unarchived.'));
-			onUpdate();
-			await init();
-		} catch (error) {
-			toast.error(`${error}`);
+			chats = (await getArchivedChatList(localStorage.token)) || [];
+		} catch {
+			chats = [];
 		} finally {
 			loading = false;
 		}
 	};
 
-	const init = async () => {
-		chatList = await getArchivedChatList(localStorage.token);
-		chatCount = await getArchivedChatCount(localStorage.token);
-	};
-
 	$: if (show) {
-		init();
+		load();
 	}
 </script>
 
-<UnarchiveAllConfirmDialog
-	bind:show={showUnarchiveAllConfirmDialog}
-	message={$i18n.t('Are you sure you want to unarchive all archived chats?')}
-	confirmLabel={$i18n.t('Unarchive All')}
-	on:confirm={() => {
-		unarchiveAllHandler();
-	}}
-/>
-
-<ChatsModal
-	bind:show
-	bind:query
-	bind:orderBy
-	bind:direction
-	title={$i18n.t('Archived Chats')}
-	emptyPlaceholder={$i18n.t('You have no archived conversations.')}
-	count={chatCount}
-	{chatList}
-	{allChatsLoaded}
-	{chatListLoading}
-	onUpdate={() => {
-		onUpdate();
-	}}
-	onDelete={(id) => {
-		if (chatCount !== null) chatCount--;
-		onDelete(id);
-	}}
-	loadHandler={loadMoreChats}
-	{unarchiveHandler}
->
-	<div slot="footer">
-		<div class="flex flex-wrap text-sm font-medium gap-1.5 mt-2 m-1 justify-end w-full">
-			<button
-				class=" px-3.5 py-1.5 font-medium hover:bg-black/5 dark:hover:bg-white/5 outline outline-1 outline-gray-100 dark:outline-gray-800 rounded-3xl"
-				disabled={loading}
-				on:click={() => {
-					showUnarchiveAllConfirmDialog = true;
-				}}
-			>
-				{#if loading}
-					<Spinner className="size-4" />
-				{:else}
-					{$i18n.t('Unarchive All Archived Chats')}
-				{/if}
-			</button>
-
-			<button
-				class="px-3.5 py-1.5 font-medium hover:bg-black/5 dark:hover:bg-white/5 outline outline-1 outline-gray-100 dark:outline-gray-800 rounded-3xl"
-				disabled={loading}
-				on:click={() => {
-					exportChatsHandler();
-				}}
-			>
-				{$i18n.t('Export All Archived Chats')}
+<Modal bind:show size="md">
+	<div class="p-5 dark:text-gray-100">
+		<div class="flex justify-between items-center pb-3">
+			<div class="text-lg font-medium">{$i18n.t('Archived Chats')}</div>
+			<button on:click={() => (show = false)} aria-label="Close">
+				<XMark className="size-5" />
 			</button>
 		</div>
+		{#if loading}
+			<div class="py-6 text-center text-sm text-gray-500">{$i18n.t('Loading...')}</div>
+		{:else if chats.length === 0}
+			<div class="py-6 text-center text-sm text-gray-500">{$i18n.t('No archived chats')}</div>
+		{:else}
+			<div class="space-y-2 max-h-80 overflow-y-auto">
+				{#each chats as chat (chat.id)}
+					<div class="flex items-center justify-between p-2 rounded-lg bg-gray-50 dark:bg-gray-850">
+						<a href="/c/{chat.id}" class="text-sm truncate flex-1 hover:underline" on:click={() => (show = false)}>
+							{chat.title || 'Untitled'}
+						</a>
+						<div class="flex gap-2 ml-2">
+							<button
+								class="text-xs px-2 py-1 rounded bg-gray-200 dark:bg-gray-800"
+								on:click={async () => {
+									await archiveChatById(localStorage.token, chat.id);
+									toast.success($i18n.t('Chat unarchived'));
+									await load();
+									await onUpdate();
+								}}
+							>
+								{$i18n.t('Unarchive')}
+							</button>
+							<button
+								class="text-xs px-2 py-1 rounded text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
+								on:click={async () => {
+									await deleteChatById(localStorage.token, chat.id);
+									await onDelete(chat.id);
+									await load();
+								}}
+							>
+								{$i18n.t('Delete')}
+							</button>
+						</div>
+					</div>
+				{/each}
+			</div>
+		{/if}
 	</div>
-</ChatsModal>
+</Modal>

@@ -1,24 +1,4 @@
-<script>
-	import { onMount } from 'svelte';
-	import { config, models, settings } from '$lib/stores';
-	import { getModels } from '$lib/apis';
-	import Models from '$lib/components/workspace/Models.svelte';
-
-	// @ts-ignore
-	onMount(async () => {
-		await Promise.all([
-			(async () => {
-				models.set(
-					await getModels(
-						localStorage.token,
-						$config?.features?.enable_direct_connections && ($settings?.directConnections ?? null)
-					)
-				);
-			})()
-		]);
-	});
+<script lang="ts">
+	import Models from '$lib/components/admin/Settings/Models.svelte';
 </script>
-
-{#if $models !== null}
-	<Models />
-{/if}
+<Models />

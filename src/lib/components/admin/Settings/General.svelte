@@ -24,7 +24,7 @@
 
 	export let saveHandler: any;
 
-	let updateAvailable = false;
+	let updateAvailable: boolean | null = false;
 	let version = {
 		current: WEBUI_VERSION,
 		latest: WEBUI_VERSION
@@ -45,7 +45,7 @@
 
 		console.info(version);
 
-		updateAvailable = compareVersion(version.latest, version.current);
+		updateAvailable = compareVersion(version.latest, version.current) > 0;
 		console.info(updateAvailable);
 	};
 

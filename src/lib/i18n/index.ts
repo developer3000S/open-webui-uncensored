@@ -1,88 +1,51 @@
-import i18next from 'i18next';
-import resourcesToBackend from 'i18next-resources-to-backend';
+import i18next, { type i18n } from 'i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
-import type { i18n as i18nType } from 'i18next';
 import { writable } from 'svelte/store';
 
-const createI18nStore = (i18n: i18nType) => {
-	const i18nWritable = writable(i18n);
+const LANGUAGES = [
+	{ code: 'en-US', title: 'English (US)' },
+	{ code: 'en-GB', title: 'English (UK)' },
+	{ code: 'ru-RU', title: 'Русский (Russian)' },
+	{ code: 'zh-CN', title: '简体中文 (Simplified Chinese)' },
+	{ code: 'de-DE', title: 'Deutsch (German)' },
+	{ code: 'fr-FR', title: 'Français (French)' },
+	{ code: 'es-ES', title: 'Español (Spanish)' },
+	{ code: 'ja-JP', title: '日本語 (Japanese)' },
+	{ code: 'ko-KR', title: '한국어 (Korean)' }
+];
 
-	i18n.on('initialized', () => {
-		i18nWritable.set(i18n);
-	});
-	i18n.on('loaded', () => {
-		i18nWritable.set(i18n);
-	});
-	i18n.on('added', () => i18nWritable.set(i18n));
-	i18n.on('languageChanged', (lang) => {
-		i18nWritable.set(i18n);
-		if (typeof document !== 'undefined') {
-			document.documentElement.setAttribute('lang', lang);
-		}
-	});
-	return i18nWritable;
-};
-
-const createIsLoadingStore = (i18n: i18nType) => {
-	const isLoading = writable(false);
-
-	// if loaded resources are empty || {}, set loading to true
-	i18n.on('loaded', (resources) => {
-		// console.log('loaded:', resources);
-		isLoading.set(Object.keys(resources).length === 0);
-	});
-
-	// if resources failed loading, set loading to true
-	i18n.on('failedLoading', () => {
-		isLoading.set(true);
-	});
-
-	return isLoading;
-};
-
-export const initI18n = (defaultLocale?: string | undefined) => {
+export const initI18n = (defaultLocale?: string) => {
 	const detectionOrder = defaultLocale
 		? ['querystring', 'localStorage']
 		: ['querystring', 'localStorage', 'navigator'];
-	const fallbackDefaultLocale = defaultLocale ? [defaultLocale] : ['ru-RU'];
 
-	const loadResource = (language: string, namespace: string) =>
-		import(`./locales/${language}/${namespace}.json`);
-
-	i18next
-		.use(resourcesToBackend(loadResource))
-		.use(LanguageDetector)
-		.init({
+	if (!i18next.isInitialized) {
+		i18next.use(LanguageDetector).init({
+			fallbackLng: defaultLocale || 'en-US',
 			debug: false,
+			nsSeparator: false,
+			keySeparator: false,
+			returnEmptyString: false,
+			resources: {
+				'en-US': { translation: {} }
+			},
 			detection: {
 				order: detectionOrder,
-				caches: ['localStorage'],
-				lookupQuerystring: 'lang',
-				lookupLocalStorage: 'locale'
-			},
-			fallbackLng: {
-				fr: ['fr-FR'],
-				default: fallbackDefaultLocale
-			},
-			ns: 'translation',
-			returnEmptyString: false,
-			interpolation: {
-				escapeValue: false // not needed for svelte as it escapes by default
+				caches: ['localStorage']
 			}
 		});
+	}
 };
 
-const i18n = createI18nStore(i18next);
-const isLoadingStore = createIsLoadingStore(i18next);
+initI18n();
 
-export const getLanguages = async () => {
-	const languages = (await import(`./locales/languages.json`)).default;
-	return languages;
-};
-export const changeLanguage = (lang: string) => {
-	document.documentElement.setAttribute('lang', lang);
-	i18next.changeLanguage(lang);
+export const i18nStore = writable<i18n>(i18next);
+
+export const getLanguages = async () => LANGUAGES;
+
+export const changeLanguage = async (lang: string) => {
+	await i18next.changeLanguage(lang);
+	i18nStore.set(i18next);
 };
 
-export default i18n;
-export const isLoading = isLoadingStore;
+export default i18nStore;

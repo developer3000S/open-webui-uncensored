@@ -1,481 +1,187 @@
 <script lang="ts">
-	import type { i18n as i18nType } from 'i18next';
-	import { getContext, onMount, tick } from 'svelte';
-	const i18n = getContext<Writable<i18nType>>('i18n');
-
-	import { toast } from 'svelte-sonner';
-	import { openDB, deleteDB } from 'idb';
-	import fileSaver from 'file-saver';
+	import { onMount, getContext } from 'svelte';
 	import type { Writable } from 'svelte/store';
-	const { saveAs } = fileSaver;
-
+	import type { i18n as i18nType } from 'i18next';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { fade } from 'svelte/transition';
-
-	import { getModels, getToolServersData, getVersionUpdates } from '$lib/apis';
-	import { getTools } from '$lib/apis/tools';
-	import { getBanners } from '$lib/apis/configs';
-	import { getTerminalServers } from '$lib/apis/terminal';
-	import { getUserSettings } from '$lib/apis/users';
-	import { setTextScale } from '$lib/utils/text-scale';
-
-	import { WEBUI_VERSION, WEBUI_API_BASE_URL } from '$lib/constants';
-	import { compareVersion } from '$lib/utils';
-
 	import {
-		config,
 		user,
-		settings,
 		models,
-		knowledge,
-		tools,
-		functions,
+		chats,
+		pinnedChats,
+		folders,
 		tags,
 		banners,
+		tools,
+		skills,
+		functions,
+		channels,
+		showSidebar,
 		showSettings,
 		showShortcuts,
-		showChangelog,
+		showArchivedChats,
+		currentChatPage,
+		mobile,
+		WEBUI_NAME,
 		temporaryChatEnabled,
-		toolServers,
-		terminalServers,
-		selectedTerminalId,
-		showSearch,
-		showSidebar,
-		showControls,
-		mobile
+		chatId
 	} from '$lib/stores';
+	import { getModels } from '$lib/apis';
+	import { getBanners } from '$lib/apis/configs';
+	import { getChatList, getPinnedChatList, getAllTags } from '$lib/apis/chats';
+	import { getFolders } from '$lib/apis/folders';
+	import { getTools } from '$lib/apis/tools';
+	import { getSkills } from '$lib/apis/skills';
+	import { getFunctions } from '$lib/apis/functions';
+	import { getChannels } from '$lib/apis/channels';
 
-	import Sidebar from '$lib/components/layout/Sidebar.svelte';
 	import SettingsModal from '$lib/components/chat/SettingsModal.svelte';
-	import ChangelogModal from '$lib/components/ChangelogModal.svelte';
-	import AccountPending from '$lib/components/layout/Overlay/AccountPending.svelte';
-	import UpdateInfoToast from '$lib/components/layout/UpdateInfoToast.svelte';
-	import Spinner from '$lib/components/common/Spinner.svelte';
-	import { Shortcut, shortcuts } from '$lib/shortcuts';
+	import ShortcutsModal from '$lib/components/chat/ShortcutsModal.svelte';
+	import ArchivedChatsModal from '$lib/components/layout/ArchivedChatsModal.svelte';
+	import Plus from '$lib/components/icons/Plus.svelte';
+	import Search from '$lib/components/icons/Search.svelte';
+	import SidebarIcon from '$lib/components/icons/Sidebar.svelte';
+	import Folder from '$lib/components/icons/Folder.svelte';
+	import Note from '$lib/components/icons/Note.svelte';
+	import Cube from '$lib/components/icons/Cube.svelte';
+	import Cog6 from '$lib/components/icons/Cog6.svelte';
 
-	let loaded = false;
-	let DB: any = null;
-	let localDBChats: any = [];
+	const i18n = getContext<Writable<i18nType>>('i18n');
 
-	let version;
+	let searchQuery = '';
 
-	const clearChatInputStorage = () => {
-		const chatInputKeys = Object.keys(localStorage).filter((key) => key.startsWith('chat-input'));
-		if (chatInputKeys.length > 0) {
-			chatInputKeys.forEach((key) => {
-				localStorage.removeItem(key);
-			});
-		}
-	};
-
-	const checkLocalDBChats = async () => {
-		try {
-			// Check if IndexedDB exists
-			DB = await openDB('Chats', 1);
-
-			if (!DB) {
-				return;
-			}
-
-			const chats = await DB.getAllFromIndex('chats', 'timestamp');
-			localDBChats = chats.map((item, idx) => chats[chats.length - 1 - idx]);
-
-			if (localDBChats.length === 0) {
-				await deleteDB('Chats');
-			}
-		} catch (error) {
-			// IndexedDB Not Found
-		}
-	};
-
-	const setUserSettings = async (cb?: () => Promise<void>) => {
-		let userSettings = await getUserSettings(localStorage.token).catch((error) => {
-			console.error(error);
-			return null;
-		});
-
-		if (!userSettings) {
-			try {
-				userSettings = JSON.parse(localStorage.getItem('settings') ?? '{}');
-			} catch (e: unknown) {
-				console.error('Failed to parse settings from localStorage', e);
-				userSettings = {};
-			}
-		}
-
-		if (userSettings?.ui) {
-			settings.set(userSettings.ui);
-		}
-
-		setTextScale($settings?.textScale ?? 1);
-
-		if (cb) {
-			await cb();
-		}
-	};
-
-	const setModels = async () => {
-		models.set(
-			await getModels(
-				localStorage.token,
-				$config?.features?.enable_direct_connections ? ($settings?.directConnections ?? null) : null
-			)
-		);
-	};
-
-	const setToolServers = async () => {
-		let toolServersData = await getToolServersData($settings?.toolServers ?? []);
-		toolServersData = toolServersData.filter((data) => {
-			if (!data || data.error) {
-				toast.error(
-					$i18n.t(`Failed to connect to {{URL}} OpenAPI tool server`, {
-						URL: data?.url
-					})
-				);
-				return false;
-			}
-			return true;
-		});
-		toolServers.set(toolServersData);
-
-		// Inject enabled terminal servers as always-on tool servers
-		const enabledTerminals = ($settings?.terminalServers ?? []).filter((s) => s.enabled);
-		if (enabledTerminals.length > 0) {
-			let terminalServersData = await getToolServersData(
-				enabledTerminals.map((t) => ({
-					url: t.url,
-					auth_type: t.auth_type ?? 'bearer',
-					key: t.key ?? '',
-					path: t.path ?? '/openapi.json',
-					config: { enable: true }
-				}))
-			);
-			terminalServersData = terminalServersData
-				.filter((data) => {
-					if (!data || data.error) {
-						toast.error(
-							$i18n.t(`Failed to connect to {{URL}} terminal server`, {
-								URL: data?.url
-							})
-						);
-						return false;
-					}
-					return true;
-				})
-				.map((data, i) => ({
-					...data,
-					key: enabledTerminals[i]?.key ?? ''
-				}));
-
-			terminalServers.set(terminalServersData);
-		} else {
-			terminalServers.set([]);
-		}
-
-		// Fetch terminal servers the user has access to (for FileNav + terminal_id)
-		const systemTerminals = await getTerminalServers(localStorage.token);
-		if (systemTerminals.length > 0) {
-			// Store with proxy URL and session key for FileNav file browsing
-			const terminalEntries = systemTerminals.map((t) => ({
-				id: t.id,
-				url: `${WEBUI_API_BASE_URL}/terminals/${t.id}`,
-				name: t.name,
-				key: localStorage.token
-			}));
-			terminalServers.update((existing) => [...existing, ...terminalEntries]);
-		}
-	};
-
-	const setBanners = async () => {
-		const bannersData = await getBanners(localStorage.token);
-		banners.set(bannersData);
-	};
-
-	const setTools = async () => {
-		const toolsData = await getTools(localStorage.token);
-		tools.set(toolsData);
-	};
-
-	// @ts-ignore
-	onMount(async () => {
-		if ($user === undefined || $user === null) {
-			await goto('/auth');
-			return;
-		}
-		if (!['user', 'admin'].includes($user?.role)) {
-			return;
-		}
-
-		clearChatInputStorage();
-		await Promise.all([
-			checkLocalDBChats(),
-			setBanners().catch(async (e) => console.error('Failed to load banners:', e)),
-			setTools().catch(async (e) => console.error('Failed to load tools:', e)),
-			setUserSettings(async () => {
-				await setModels().catch((e) => console.error('Failed to load models:', e));
-			}).catch((e) => console.error('Failed to load user settings:', e))
+	const refreshData = async () => {
+		const token = localStorage.token || '';
+		await Promise.allSettled([
+			getModels(token).then((res) => models.set(res || [])),
+			getChatList(token, $currentChatPage).then((res) => chats.set(res || [])),
+			getPinnedChatList(token).then((res) => pinnedChats.set(res || [])),
+			getFolders(token).then((res) => folders.set(res || [])),
+			getAllTags(token).then((res) => tags.set(res || [])),
+			getBanners(token).then((res) => banners.set(res || [])),
+			getTools(token).then((res) => tools.set(res || [])),
+			getSkills(token).then((res) => skills.set(res || [])),
+			getFunctions(token).then((res) => functions.set(res || [])),
+			getChannels(token).then((res) => channels.set(res || []))
 		]);
+	};
 
-		// Tool servers can be slow or unreachable; they are not needed to initialize chat.
-		setToolServers().catch((e) => console.error('Failed to load tool servers:', e));
-
-		// Helper function to check if the pressed keys match the shortcut definition
-		const isShortcutMatch = (event: KeyboardEvent, shortcut): boolean => {
-			const keys = shortcut?.keys || [];
-
-			const normalized = keys.map((k) => k.toLowerCase());
-			const needCtrl = normalized.includes('ctrl') || normalized.includes('mod');
-			const needShift = normalized.includes('shift');
-			const needAlt = normalized.includes('alt');
-
-			const mainKeys = normalized.filter((k) => !['ctrl', 'shift', 'alt', 'mod'].includes(k));
-
-			// Get the main key pressed
-			const keyPressed = event.key.toLowerCase();
-
-			// Check modifiers
-			if (needShift && !event.shiftKey) return false;
-
-			if (needCtrl && !(event.ctrlKey || event.metaKey)) return false;
-			if (!needCtrl && (event.ctrlKey || event.metaKey)) return false;
-			if (needAlt && !event.altKey) return false;
-			if (!needAlt && event.altKey) return false;
-
-			if (mainKeys.length && !mainKeys.includes(keyPressed)) return false;
-
-			return true;
-		};
-
-		const setupKeyboardShortcuts = () => {
-			document.addEventListener('keydown', async (event: any) => {
-				if (isShortcutMatch(event, shortcuts[Shortcut.SEARCH])) {
-					console.log('Shortcut triggered: SEARCH');
-					event.preventDefault();
-					showSearch.set(!$showSearch);
-				} else if (isShortcutMatch(event, shortcuts[Shortcut.NEW_CHAT])) {
-					console.log('Shortcut triggered: NEW_CHAT');
-					event.preventDefault();
-					document.getElementById('sidebar-new-chat-button')?.click();
-				} else if (isShortcutMatch(event, shortcuts[Shortcut.FOCUS_INPUT])) {
-					console.log('Shortcut triggered: FOCUS_INPUT');
-					event.preventDefault();
-					document.getElementById('chat-input')?.focus();
-				} else if (isShortcutMatch(event, shortcuts[Shortcut.COPY_LAST_CODE_BLOCK])) {
-					console.log('Shortcut triggered: COPY_LAST_CODE_BLOCK');
-					event.preventDefault();
-					[...document.getElementsByClassName('copy-code-button')]?.at(-1)?.click();
-				} else if (isShortcutMatch(event, shortcuts[Shortcut.COPY_LAST_RESPONSE])) {
-					console.log('Shortcut triggered: COPY_LAST_RESPONSE');
-					event.preventDefault();
-					[...document.getElementsByClassName('copy-response-button')]?.at(-1)?.click();
-				} else if (isShortcutMatch(event, shortcuts[Shortcut.TOGGLE_SIDEBAR])) {
-					console.log('Shortcut triggered: TOGGLE_SIDEBAR');
-					event.preventDefault();
-					showSidebar.set(!$showSidebar);
-				} else if (isShortcutMatch(event, shortcuts[Shortcut.DELETE_CHAT])) {
-					console.log('Shortcut triggered: DELETE_CHAT');
-					event.preventDefault();
-					document.getElementById('delete-chat-button')?.click();
-				} else if (isShortcutMatch(event, shortcuts[Shortcut.OPEN_SETTINGS])) {
-					console.log('Shortcut triggered: OPEN_SETTINGS');
-					event.preventDefault();
-					showSettings.set(!$showSettings);
-				} else if (isShortcutMatch(event, shortcuts[Shortcut.SHOW_SHORTCUTS])) {
-					console.log('Shortcut triggered: SHOW_SHORTCUTS');
-					event.preventDefault();
-					showShortcuts.set(!$showShortcuts);
-				} else if (isShortcutMatch(event, shortcuts[Shortcut.CLOSE_MODAL])) {
-					console.log('Shortcut triggered: CLOSE_MODAL');
-					event.preventDefault();
-					showSettings.set(false);
-					showShortcuts.set(false);
-				} else if (isShortcutMatch(event, shortcuts[Shortcut.OPEN_MODEL_SELECTOR])) {
-					console.log('Shortcut triggered: OPEN_MODEL_SELECTOR');
-					event.preventDefault();
-					document.getElementById('model-selector-0-button')?.click();
-				} else if (isShortcutMatch(event, shortcuts[Shortcut.NEW_TEMPORARY_CHAT])) {
-					console.log('Shortcut triggered: NEW_TEMPORARY_CHAT');
-					event.preventDefault();
-					if ($user?.role !== 'admin' && $user?.permissions?.chat?.temporary_enforced) {
-						temporaryChatEnabled.set(true);
-					} else {
-						temporaryChatEnabled.set(!$temporaryChatEnabled);
-					}
-					await goto('/');
-					setTimeout(() => {
-						document.getElementById('new-chat-button')?.click();
-					}, 0);
-				} else if (isShortcutMatch(event, shortcuts[Shortcut.GENERATE_MESSAGE_PAIR])) {
-					console.log('Shortcut triggered: GENERATE_MESSAGE_PAIR');
-					event.preventDefault();
-					document.getElementById('generate-message-pair-button')?.click();
-				} else if (
-					isShortcutMatch(event, shortcuts[Shortcut.REGENERATE_RESPONSE]) &&
-					document.activeElement?.id === 'chat-input'
-				) {
-					console.log('Shortcut triggered: REGENERATE_RESPONSE');
-					event.preventDefault();
-					[...document.getElementsByClassName('regenerate-response-button')]?.at(-1)?.click();
-				}
-			});
-		};
-		setupKeyboardShortcuts();
-
-		if ($user?.role === 'admin' && ($settings?.showChangelog ?? true)) {
-			showChangelog.set($settings?.version !== $config.version);
-		}
-
-		if ($user?.role === 'admin' || ($user?.permissions?.chat?.temporary ?? true)) {
-			if (page.url.searchParams.get('temporary-chat') === 'true') {
-				temporaryChatEnabled.set(true);
-			}
-
-			if ($user?.role !== 'admin' && $user?.permissions?.chat?.temporary_enforced) {
-				temporaryChatEnabled.set(true);
-			}
-		}
-
-		// Check for version updates
-		if ($user?.role === 'admin' && $config?.features?.enable_version_update_check) {
-			// Check if the user has dismissed the update toast in the last 24 hours
-			if (localStorage.dismissedUpdateToast) {
-				const dismissedUpdateToast = new Date(Number(localStorage.dismissedUpdateToast));
-				const now = new Date();
-
-				if (now.getTime() - Number(dismissedUpdateToast ?? 0) > 24 * 60 * 60 * 1000) {
-					checkForVersionUpdates();
-				}
-			} else {
-				checkForVersionUpdates();
-			}
-		}
-		// Persist showControls: track open/close state separately from saved size
-		// chatControlsSize always retains the last width for openPane()
-		await showControls.set(!$mobile ? localStorage.showControls === 'true' : false);
-
-		// Persist selectedTerminalId across page loads
-		selectedTerminalId.set(localStorage.selectedTerminalId ?? null);
-
-		await tick();
-
-		loaded = true;
+	onMount(() => {
+		if (!$mobile) showSidebar.set(true);
+		refreshData();
 	});
 
-	const checkForVersionUpdates = async () => {
-		version = await getVersionUpdates(localStorage.token).catch((error) => {
-			return {
-				current: WEBUI_VERSION,
-				latest: WEBUI_VERSION
-			};
-		});
-	};
-
-	$: localStorage.showControls = $showControls ? 'true' : 'false';
-	$: if ($selectedTerminalId !== undefined) {
-		if ($selectedTerminalId === null) {
-			delete localStorage.selectedTerminalId;
-		} else {
-			localStorage.selectedTerminalId = $selectedTerminalId;
-		}
-	}
+	$: filteredChats = ($chats || []).filter(
+		(c) => !searchQuery || (c.title || '').toLowerCase().includes(searchQuery.toLowerCase())
+	);
 </script>
 
 <SettingsModal bind:show={$showSettings} />
-<ChangelogModal bind:show={$showChangelog} />
+<ShortcutsModal bind:show={$showShortcuts} />
+<ArchivedChatsModal
+	bind:show={$showArchivedChats}
+	onUpdate={refreshData}
+/>
 
-{#if version && compareVersion(version.latest, version.current) && ($settings?.showUpdateToast ?? true)}
-	<div class=" absolute bottom-8 right-8 z-50" in:fade={{ duration: 100 }}>
-		<UpdateInfoToast
-			{version}
-			on:close={() => {
-				localStorage.setItem('dismissedUpdateToast', Date.now().toString());
-				version = null;
-			}}
-		/>
-	</div>
-{/if}
+<div class="relative flex h-screen max-h-[100dvh] w-full overflow-hidden bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100">
+	{#if $showSidebar}
+		<aside class="w-64 flex-none bg-gray-50 dark:bg-gray-950 border-r border-gray-100 dark:border-gray-850 flex flex-col h-full select-none z-30">
+			<div class="p-3 flex items-center justify-between">
+				<a
+					href="/"
+					class="flex items-center gap-2 font-semibold text-sm px-1.5 py-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-850"
+					on:click={() => {
+						chatId.set('');
+						temporaryChatEnabled.set(false);
+					}}
+				>
+					<img src="/static/favicon.png" alt="logo" class="size-6 rounded-full dark:invert" />
+					<span>{$WEBUI_NAME}</span>
+				</a>
+				<button
+					class="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-850"
+					on:click={() => showSidebar.set(false)}
+					aria-label="Close Sidebar"
+				>
+					<SidebarIcon className="size-4" />
+				</button>
+			</div>
 
-{#if $user}
-	<div class="app relative">
-		<div
-			class=" text-gray-700 dark:text-gray-100 bg-white dark:bg-gray-900 h-screen max-h-[100dvh] overflow-auto flex flex-row justify-end"
-		>
-			{#if !['user', 'admin'].includes($user?.role)}
-				<AccountPending />
-			{:else}
-				{#if localDBChats.length > 0}
-					<div class="fixed w-full h-full flex z-50">
-						<div
-							class="absolute w-full h-full backdrop-blur-md bg-white/20 dark:bg-gray-900/50 flex justify-center"
-						>
-							<div class="m-auto pb-44 flex flex-col justify-center">
-								<div class="max-w-md">
-									<div class="text-center dark:text-white text-2xl font-medium z-50">
-										{$i18n.t('Important Update')}<br />
-										{$i18n.t('Action Required for Chat Log Storage')}
-									</div>
+			<div class="px-3 pb-2">
+				<button
+					class="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 hover:bg-gray-100 dark:hover:bg-gray-850 text-sm font-medium transition"
+					on:click={() => {
+						chatId.set('');
+						temporaryChatEnabled.set(false);
+						goto('/');
+					}}
+				>
+					<Plus className="size-4" />
+					<span>{$i18n.t('New Chat')}</span>
+				</button>
+			</div>
 
-									<div class=" mt-4 text-center text-sm dark:text-gray-200 w-full">
-										{$i18n.t(
-											"Saving chat logs directly to your browser's storage is no longer supported. Please take a moment to download and delete your chat logs by clicking the button below. Don't worry, you can easily re-import your chat logs to the backend through"
-										)}
-										<span class="font-medium dark:text-white"
-											>{$i18n.t('Settings')} > {$i18n.t('Chats')} > {$i18n.t('Import Chats')}</span
-										>. {$i18n.t(
-											'This ensures that your valuable conversations are securely saved to your backend database. Thank you!'
-										)}
-									</div>
-
-									<div class=" mt-6 mx-auto relative group w-fit">
-										<button
-											class="relative z-20 flex px-5 py-2 rounded-full bg-white border border-gray-100 dark:border-none hover:bg-gray-100 transition font-medium text-sm"
-											on:click={async () => {
-												let blob = new Blob([JSON.stringify(localDBChats)], {
-													type: 'application/json'
-												});
-												saveAs(blob, `chat-export-${Date.now()}.json`);
-
-												const tx = DB.transaction('chats', 'readwrite');
-												await Promise.all([tx.store.clear(), tx.done]);
-												await deleteDB('Chats');
-
-												localDBChats = [];
-											}}
-										>
-											{$i18n.t('Download & Delete')}
-										</button>
-
-										<button
-											class="text-xs text-center w-full mt-2 text-gray-400 underline"
-											on:click={async () => {
-												localDBChats = [];
-											}}>{$i18n.t('Close')}</button
-										>
-									</div>
-								</div>
-							</div>
-						</div>
-					</div>
+			<div class="px-3 pb-2 space-y-0.5 text-xs">
+				<a href="/workspace" class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-850 {page.url.pathname.startsWith('/workspace') ? 'bg-gray-200/70 dark:bg-gray-850 font-medium' : ''}">
+					<Cube className="size-4" />
+					<span>{$i18n.t('Workspace')}</span>
+				</a>
+				<a href="/notes" class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-850 {page.url.pathname.startsWith('/notes') ? 'bg-gray-200/70 dark:bg-gray-850 font-medium' : ''}">
+					<Note className="size-4" />
+					<span>{$i18n.t('Notes')}</span>
+				</a>
+				<a href="/calendar" class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-850 {page.url.pathname.startsWith('/calendar') ? 'bg-gray-200/70 dark:bg-gray-850 font-medium' : ''}">
+					<Folder className="size-4" />
+					<span>{$i18n.t('Calendar')}</span>
+				</a>
+				<a href="/playground" class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-850 {page.url.pathname.startsWith('/playground') ? 'bg-gray-200/70 dark:bg-gray-850 font-medium' : ''}">
+					<Cog6 className="size-4" />
+					<span>{$i18n.t('Playground')}</span>
+				</a>
+				{#if $user?.role === 'admin'}
+					<a href="/admin" class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-850 {page.url.pathname.startsWith('/admin') ? 'bg-gray-200/70 dark:bg-gray-850 font-medium' : ''}">
+						<Cog6 className="size-4" />
+						<span>{$i18n.t('Admin Panel')}</span>
+					</a>
 				{/if}
+			</div>
 
-				<Sidebar />
+			<div class="px-3 py-1.5">
+				<div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-900">
+					<Search className="size-3.5 text-gray-500" />
+					<input
+						type="text"
+						bind:value={searchQuery}
+						placeholder={$i18n.t('Search')}
+						class="w-full bg-transparent text-xs outline-none"
+					/>
+				</div>
+			</div>
 
-				{#if loaded}
-					<slot />
-				{:else}
-					<div
-						class="w-full flex-1 h-full flex items-center justify-center {$showSidebar
-							? '  md:max-w-[calc(100%-var(--sidebar-width))]'
-							: ' '}"
+			<div class="flex-1 overflow-y-auto px-3 py-1 space-y-0.5">
+				{#each filteredChats as c (c.id)}
+					<a
+						href="/c/{c.id}"
+						class="block px-2.5 py-1.5 rounded-lg text-sm truncate hover:bg-gray-100 dark:hover:bg-gray-850 {page.params?.id === c.id ? 'bg-gray-200/70 dark:bg-gray-850 font-medium' : ''}"
 					>
-						<Spinner className="size-5" />
-					</div>
-				{/if}
-			{/if}
-		</div>
-	</div>
-{/if}
+						{c.title || 'New Chat'}
+					</a>
+				{/each}
+			</div>
 
-<style>
-</style>
+			<div class="p-3 border-t border-gray-100 dark:border-gray-850 flex items-center justify-between">
+				<button
+					class="flex items-center gap-2 text-sm truncate hover:opacity-80"
+					on:click={() => showSettings.set(true)}
+				>
+					<img src={$user?.profile_image_url || '/static/user.png'} alt="user" class="size-7 rounded-full object-cover" />
+					<span class="truncate font-medium">{$user?.name || 'Admin'}</span>
+				</button>
+			</div>
+		</aside>
+	{/if}
+
+	<main class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+		<slot />
+	</main>
+</div>

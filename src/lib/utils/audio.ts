@@ -1,88 +1,51 @@
-type AudioQueueEvent = 'stop' | 'empty-queue' | 'id-change';
-
-interface AudioQueueStopDetail {
-	event: AudioQueueEvent;
-	id: string | null;
-}
-
-export type OnStoppedCallback = (detail: AudioQueueStopDetail) => void;
-
 export class AudioQueue {
-	private audio: HTMLAudioElement;
 	private queue: string[] = [];
-	private current: string | null = null;
-	private readonly _onEnded = () => this.next();
+	private audio: HTMLAudioElement | null = null;
+	private isPlaying = false;
+	public onStopped: (() => void) | null = null;
 
-	id: string | null = null;
-	onStopped: OnStoppedCallback | null = null;
-
-	constructor(audioElement: HTMLAudioElement) {
-		this.audio = audioElement;
-		this.audio.addEventListener('ended', this._onEnded);
+	constructor(audioElement?: HTMLAudioElement | null) {
+		this.audio = audioElement || (typeof Audio !== 'undefined' ? new Audio() : null);
 	}
 
-	setId(newId: string) {
-		if (this.id === newId) return;
-
-		this.#halt();
-		this.id = newId;
-		this.onStopped?.({ event: 'id-change', id: newId });
-	}
-
-	setPlaybackRate(rate: number) {
-		this.audio.playbackRate = rate;
-	}
+	setId(_id: string) {}
 
 	enqueue(url: string) {
 		this.queue.push(url);
-
-		// Auto-play if nothing is currently playing or loaded
-		if (this.audio.paused && !this.current) {
-			this.next();
+		if (!this.isPlaying) {
+			this.playNext();
 		}
 	}
 
-	play() {
-		if (!this.current && this.queue.length > 0) {
-			this.next();
-		} else {
-			this.audio.play();
+	private async playNext() {
+		if (!this.audio || this.queue.length === 0) {
+			this.isPlaying = false;
+			this.onStopped?.();
+			return;
 		}
-	}
-
-	next() {
-		this.current = this.queue.shift() ?? null;
-
-		if (this.current) {
-			this.audio.src = this.current;
-			this.audio.play();
-		} else {
-			this.#halt();
-			this.onStopped?.({ event: 'empty-queue', id: this.id });
+		this.isPlaying = true;
+		const url = this.queue.shift()!;
+		this.audio.src = url;
+		this.audio.onended = () => this.playNext();
+		this.audio.onerror = () => this.playNext();
+		try {
+			await this.audio.play();
+		} catch {
+			this.playNext();
 		}
 	}
 
 	stop() {
-		this.#halt();
-		this.onStopped?.({ event: 'stop', id: this.id });
+		this.queue = [];
+		this.isPlaying = false;
+		if (this.audio) {
+			this.audio.pause();
+			this.audio.currentTime = 0;
+		}
+		this.onStopped?.();
 	}
 
 	destroy() {
-		this.audio.removeEventListener('ended', this._onEnded);
-		this.#halt();
-		this.onStopped = null;
-	}
-
-	/**
-	 * Pause audio and clear queue without firing onStopped.
-	 * Callers that need the callback should invoke it themselves.
-	 */
-	#halt() {
-		this.audio.pause();
-		this.audio.currentTime = 0;
-		this.audio.removeAttribute('src');
-		this.audio.load();
-		this.queue = [];
-		this.current = null;
+		this.stop();
 	}
 }

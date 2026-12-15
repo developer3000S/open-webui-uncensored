@@ -1,87 +1,23 @@
 <script lang="ts">
-	import type { i18n as i18nType } from 'i18next';
 	import { getContext } from 'svelte';
-	const i18n = getContext<Writable<i18nType>>('i18n');
-
 	import type { Writable } from 'svelte/store';
-
+	import type { i18n as i18nType } from 'i18next';
 	import Modal from '$lib/components/common/Modal.svelte';
-	import AccessControl from '$lib/components/workspace/common/AccessControl.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
-	import { getFolderById, updateFolderAccessById } from '$lib/apis/folders';
-	import { user } from '$lib/stores';
 
-	type AccessGrant = {
-		id?: string;
-		principal_type: 'user' | 'group';
-		principal_id: string;
-		permission: 'read' | 'write';
-	};
-
-	export let show: any = false;
+	const i18n = getContext<Writable<i18nType>>('i18n');
+	export let show = false;
 	export let folder: any = null;
-
-	let accessGrants: AccessGrant[] = [];
-	let loading = false;
-
-	// Fetch fresh folder data (with access_grants) when modal opens
-	$: if (show && folder?.id) {
-		loadAccessGrants();
-	}
-
-	const loadAccessGrants = async () => {
-		loading = true;
-		try {
-			const freshFolder = await getFolderById(localStorage.token, folder.id);
-			if (freshFolder) {
-				accessGrants = freshFolder.access_grants ?? [];
-			}
-		} catch (e) {
-			console.error('Failed to load folder access grants', e);
-			accessGrants = folder?.access_grants ?? [];
-		} finally {
-			loading = false;
-		}
-	};
-
-	const handleAccessChange = async () => {
-		if (!folder) return;
-		try {
-			const res = await updateFolderAccessById(localStorage.token, folder.id, accessGrants);
-			if (res) {
-				accessGrants = res.access_grants ?? accessGrants;
-			}
-		} catch (e) {
-			console.error('Failed to update folder access', e);
-		}
-	};
 </script>
 
-<Modal size="sm" bind:show>
-	<div>
-		<div class=" flex justify-between dark:text-gray-100 px-5 pt-3 pb-1">
-			<div class=" text-lg font-medium self-center font-primary">
-				{$i18n.t('Share')}: {folder?.name ?? ''}
-			</div>
-			<button
-				class="self-center"
-				on:click={() => {
-					show = false;
-				}}
-			>
-				<XMark className={'size-5'} />
+<Modal bind:show size="sm">
+	<div class="p-5 dark:text-gray-100">
+		<div class="flex justify-between items-center pb-3">
+			<div class="text-lg font-medium">{$i18n.t('Share Folder')}</div>
+			<button on:click={() => (show = false)} aria-label="Close">
+				<XMark className="size-5" />
 			</button>
 		</div>
-
-		<div class="w-full px-5 pb-4 dark:text-white">
-			<AccessControl
-				bind:accessGrants
-				onChange={handleAccessChange}
-				accessRoles={['read', 'write']}
-				share={$user?.role === 'admin' || $user?.permissions?.sharing?.folders}
-				sharePublic={false}
-				shareUsers={$user?.role === 'admin' || $user?.permissions?.access_grants?.allow_users}
-			/>
-		</div>
+		<p class="text-sm text-gray-500">{folder?.name || 'Folder'}</p>
 	</div>
 </Modal>

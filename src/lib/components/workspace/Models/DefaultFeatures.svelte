@@ -1,57 +1,21 @@
 <script lang="ts">
-	import type { i18n as i18nType } from 'i18next';
-	import { getContext } from 'svelte';
-	const i18n = getContext<Writable<i18nType>>('i18n');
+	export let availableFeatures: string[] = [];
+	export let featureIds: string[] = [];
 
-	import Checkbox from '$lib/components/common/Checkbox.svelte';
-	import Tooltip from '$lib/components/common/Tooltip.svelte';
-	import { marked } from 'marked';
-
-	import type { Writable } from 'svelte/store';
-
-	const featureLabels = {
-		web_search: {
-			label: $i18n.t('Web Search'),
-			description: $i18n.t('Model can search the web for information')
-		},
-		image_generation: {
-			label: $i18n.t('Image Generation'),
-			description: $i18n.t('Model can generate images based on text prompts')
-		},
-		code_interpreter: {
-			label: $i18n.t('Code Interpreter'),
-			description: $i18n.t('Model can execute code and perform calculations')
+	const toggle = (id: string) => {
+		if (featureIds.includes(id)) {
+			featureIds = featureIds.filter((f) => f !== id);
+		} else {
+			featureIds = [...featureIds, id];
 		}
 	};
-
-	export let availableFeatures = ['web_search', 'image_generation', 'code_interpreter'];
-	export let featureIds: any = [];
 </script>
 
-<div>
-	<div class="flex w-full justify-between mb-1">
-		<div class=" self-center text-xs font-medium text-gray-500">{$i18n.t('Default Features')}</div>
-	</div>
-	<div class="flex items-center mt-2 flex-wrap">
-		{#each availableFeatures as feature}
-			<div class=" flex items-center gap-2 mr-3">
-				<Checkbox
-					state={featureIds.includes(feature) ? 'checked' : 'unchecked'}
-					on:change={(e) => {
-						if (e.detail === 'checked') {
-							featureIds = [...featureIds, feature];
-						} else {
-							featureIds = featureIds.filter((id) => id !== feature);
-						}
-					}}
-				/>
-
-				<div class=" py-0.5 text-sm capitalize">
-					<Tooltip content={marked.parse(featureLabels[feature].description)}>
-						{$i18n.t(featureLabels[feature].label)}
-					</Tooltip>
-				</div>
-			</div>
-		{/each}
-	</div>
+<div class="flex flex-wrap gap-2">
+	{#each availableFeatures as feat}
+		<label class="flex items-center gap-1.5 text-xs px-2 py-1 rounded-lg bg-gray-50 dark:bg-gray-850 cursor-pointer">
+			<input type="checkbox" checked={featureIds.includes(feat)} on:change={() => toggle(feat)} />
+			<span>{feat}</span>
+		</label>
+	{/each}
 </div>

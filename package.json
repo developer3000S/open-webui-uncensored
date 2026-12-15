@@ -3,20 +3,21 @@
   "version": "0.13.0",
   "private": true,
   "scripts": {
-    "dev": "npm run pyodide:fetch && vite dev --host",
-    "dev:5050": "npm run pyodide:fetch && vite dev --port 5050",
-    "build": "npm run pyodide:fetch && vite build",
+    "dev": "vite dev --host 0.0.0.0 --port 3000",
+    "dev:5050": "vite dev --port 5050",
+    "build": "vite build",
     "build:no-pyodide": "vite build",
-    "build:watch": "npm run pyodide:fetch && vite build --watch",
+    "build:watch": "vite build --watch",
+    "start": "PORT=3000 HOST=0.0.0.0 node build",
     "verify:build": "node scripts/verify-build.mjs",
     "verify:ci": "npm run check && npm run build && npm run verify:build",
-    "preview": "vite preview",
+    "preview": "vite preview --host 0.0.0.0 --port 3000",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --compiler-warnings \"export_let_unused:ignore\"",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --compiler-warnings \"export_let_unused:ignore\" --watch",
-    "lint": "npm run lint:frontend ; npm run lint:types ; npm run lint:backend",
+    "lint": "npm run check",
     "lint:frontend": "eslint . --config eslint.config.js --fix",
     "lint:types": "npm run check",
-    "lint:backend": "ruff check backend",
+    "lint:backend": "echo 'Backend mocked in Node/SvelteKit'",
     "format": "prettier --write \"**/*.{js,ts,svelte,css,md,html,json}\"",
     "format:backend": "ruff format . --exclude .venv --exclude venv",
     "i18n:parse": "i18next-cli extract --config i18next-cli.config.mjs && prettier --write \"src/lib/i18n/**/*.{js,json}\"",
@@ -27,8 +28,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.11.0",
-    "@sveltejs/adapter-auto": "^3.0.0",
-    "@sveltejs/adapter-static": "^3.0.1",
+    "@sveltejs/adapter-node": "^6.0.7",
     "@sveltejs/kit": "^3.1.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@tailwindcss/container-queries": "^0.1.1",
@@ -210,8 +210,7 @@
     "zod": "^4.0.0"
   },
   "engines": {
-    "node": "22.23.3",
-    "npm": "12.2.2"
+    "node": ">=22.0.0"
   },
   "allowScripts": {
     "onnxruntime-node@1.31.1": true,

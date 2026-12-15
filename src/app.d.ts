@@ -77,6 +77,15 @@ declare global {
 	interface Navigator {
 		userLanguage?: string;
 	}
+
+	interface Window {
+		applyTheme?: () => void;
+		electronAPI?: any;
+		SpeechRecognition?: any;
+		webkitSpeechRecognition?: any;
+		clipboardData?: any;
+		opera?: any;
+	}
 }
 
 export {};

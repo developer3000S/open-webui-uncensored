@@ -299,7 +299,7 @@
 			chatInput.focus();
 			chatInput.dispatchEvent(new Event('input'));
 
-			const words = extractCurlyBraceWords(prompt);
+			const words = extractCurlyBraceWords(text);
 
 			if (words.length > 0) {
 				const word = words.at(0);
